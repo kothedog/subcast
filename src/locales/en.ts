@@ -105,6 +105,7 @@ const dict: Record<string, string> = {
   "重试": "Try again",
   "字幕": "Subtitles",
   "AI 问答": "AI Q&A",
+  "暂无简介": "No episode notes",
   "本集简介": "Episode notes",
   "{name} 翻译": "Translated by {name}",
   "谷歌翻译": "Google Translate",

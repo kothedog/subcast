@@ -4,7 +4,7 @@ import { create } from "zustand";
 export const SIDEBAR = { min: 180, max: 320, def: 220, snap: 130 };
 export const PANEL = { min: 340, max: 760, def: 460, snap: 260 };
 
-/** transcriptBelow: the 字幕 list sits under the player instead of in the right column (精读/导读/问答 stay there).
+/** transcriptBelow: the lower reader shows 字幕 (true) or 简介 (false); the right panel is independent.
  *  subsOpen / curatedOpen: the sidebar's 订阅 and 乔木精读 groups, folded by their headers. subsAll: a long
  *  subscription list shown in full instead of its first SUBS_SHORT. */
 interface Layout { sidebar: number; sideOpen: boolean; panel: number; panelOpen: boolean; transcriptBelow: boolean; subsOpen: boolean; curatedOpen: boolean; subsAll: boolean }

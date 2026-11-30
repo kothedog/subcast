@@ -226,7 +226,7 @@ function StatusLine({ left, text, spin, progress, action, right, title }: { left
   );
 }
 
-export function TranscriptPanel({ ep }: { ep: Episode }) {
+export function TranscriptPanel({ ep, searchShortcut = true }: { ep: Episode; searchShortcut?: boolean }) {
   const transcript = useJobs((s) => s.transcripts[ep.id]);
   const asrStage = useJobs((s) => s.asr[ep.id]?.stage);
   const wasTranscribing = useRef(false);
@@ -349,10 +349,11 @@ export function TranscriptPanel({ ep }: { ep: Episode }) {
   const onHlClip = useCallback((c: HighlightClip) => openVideoClipDialog({ ep, segments, zh: zhItems, clip: c }), [ep, segments, zhItems]);
   // ⌘F searches the transcript; Enter / ⇧Enter step through matches.
   useEffect(() => {
+    if (!searchShortcut) return;
     const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f") { e.preventDefault(); setShowHighlights(false); setSearching(true); setTimeout(() => searchInput.current?.focus(), 0); } };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, []);
+  }, [searchShortcut]);
 
   useEffect(() => { setShowHighlights(false); void loadHighlights(ep.id); }, [ep.id]);
 

@@ -46,8 +46,8 @@ import { activeIndex, TranscriptPanel } from "./TranscriptPanel";
 import { LearnText, WordCard, useSubCard, useSubtitleMarks, type LearnMarks } from "./Learn";
 import { burstFavorite, reducedMotion } from "../lib/motion";
 
-type Tab = "transcript" | "deep" | "chat" | "summary";
-const TAB_NAMES: Record<Tab, string> = { transcript: tk("字幕"), deep: tk("乔木精读"), chat: tk("AI 问答"), summary: tk("AI 导读") };
+type Tab = "notes" | "transcript" | "deep" | "chat" | "summary";
+const TAB_NAMES: Record<Tab, string> = { notes: tk("本集简介"), transcript: tk("字幕"), deep: tk("乔木精读"), chat: tk("AI 问答"), summary: tk("AI 导读") };
 
 /** Which piece (sentence-sized) of a block is being spoken, assuming speech is spread evenly over it. */
 function pieceIndex(ps: string[], progress: number): number {
@@ -481,7 +481,7 @@ function withStamps(text: string, seek: (s: number) => void): ReactNode[] {
   });
 }
 
-function Notes({ ep, text, defaultOpen = false }: { ep: Episode; text: string; defaultOpen?: boolean }) {
+function Notes({ ep, text, defaultOpen = false, embedded = false }: { ep: Episode; text: string; defaultOpen?: boolean; embedded?: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
   const [orig, setOrig] = useState(false);
   const zhAlready = isZh(text);
@@ -504,16 +504,17 @@ function Notes({ ep, text, defaultOpen = false }: { ep: Episode; text: string; d
   const zh = model?.paras.length ? model.paras : google;
   const shown = zhAlready || orig || !zh ? paras : zh;
   return (
-    <div className={`notes ${open ? "open" : ""}`}>
-      <div className="notes-head" role="button" tabIndex={0} onClick={() => setOpen(!open)} onKeyDown={(e) => e.key === "Enter" && setOpen(!open)}>
+    <div className={`notes ${embedded ? "open notes-embedded" : open ? "open" : ""}`}>
+      <div className="notes-head" role={embedded ? undefined : "button"} tabIndex={embedded ? undefined : 0} onClick={() => !embedded && setOpen(!open)} onKeyDown={(e) => !embedded && e.key === "Enter" && setOpen(!open)}>
         <span>{t("本集简介")}</span>
-        {open && zh && !zhAlready && <span className="notes-by">{model?.paras.length ? t("{name} 翻译", { name: t(model.by) }) : t("谷歌翻译")}</span>}
-        {open && zh && !zhAlready && <button className="link-btn" onClick={(e) => { e.stopPropagation(); setOrig(!orig); }}>{orig ? t("看中文") : t("原文")}</button>}
-        <ChevronDown size={14} className={open ? "flip" : ""} />
+        {(open || embedded) && zh && !zhAlready && <span className="notes-by">{model?.paras.length ? t("{name} 翻译", { name: t(model.by) }) : t("谷歌翻译")}</span>}
+        {(open || embedded) && zh && !zhAlready && <button className="link-btn" onClick={(e) => { e.stopPropagation(); setOrig(!orig); }}>{orig ? t("看中文") : t("原文")}</button>}
+        {!embedded && <ChevronDown size={14} className={open ? "flip" : ""} />}
       </div>
-      {open && (
+      {(open || embedded) && (
         <div className="notes-body">
-          {!zh && !orig && !zhAlready && <p className="muted small">{t("正在翻译…")}</p>}
+          {!text && <p className="muted">{t("暂无简介")}</p>}
+          {text && !zh && !orig && !zhAlready && <p className="muted small">{t("正在翻译…")}</p>}
           {shown.map((p, i) => <p key={i}>{withStamps(p, seek)}</p>)}
         </div>
       )}
@@ -612,8 +613,8 @@ function EpisodeBody({ ep, tab, setTab, startAudio }: { ep: Episode; tab: Tab; s
   const notes = notesText(fullNotes ?? ep.notes);
   const { panel, panelOpen, put, below } = useLayout(useShallow((l) => ({ panel: l.panel, panelOpen: l.panelOpen, put: l.put, below: l.transcriptBelow })));
   const hasDeep = !!ep.deep && noDeep !== ep.id;
-  // Subtitles under the player: the right column keeps the other tabs and opens on the first of them.
-  const shownTab: Tab = below && tab === "transcript" ? (hasDeep ? "deep" : "summary") : tab;
+  // Both readers choose their content independently.
+  const shownTab: Tab = tab;
   // Video first; the audio file is the fallback (and a choice, for listening without the picture).
   const [audioMode, setAudioMode] = useState(startAudio);
   const saved = useOffline((s) => !!s.saved[ep.id]);
@@ -649,7 +650,7 @@ function EpisodeBody({ ep, tab, setTab, startAudio }: { ep: Episode; tab: Tab; s
       <div className={`ep-body ${panelOpen ? "" : "panel-collapsed"}`} style={{ "--panel-w": `${panelOpen ? panel : 0}px` } as React.CSSProperties}>
         <div className="ep-leftcol">
         <TopBar />
-        <section className={`ep-left ${below ? "transcript-below" : ""}`} ref={leftRef}>
+        <section className="ep-left has-lower-panel" ref={leftRef}>
           <div className="ep-title-block">
             <div className="ep-title">
               <p className="meta-line">
@@ -719,16 +720,26 @@ function EpisodeBody({ ep, tab, setTab, startAudio }: { ep: Episode; tab: Tab; s
           {isCurrent ? <div className="controls-slot" ref={controlsRef}><Controls video={showVideo} /></div> : (
             <button className="btn primary" onClick={() => { load(ep); playSoon(ep.id); }}><Play size={14} /> {t("播放这一集")}</button>
           )}
-          {below && <section className="ep-transcript" aria-label={t("字幕")}><TranscriptPanel ep={ep} /></section>}
           {ytPromo && ytChannel && <YtVideoStrip channel={ytChannel} name={showName(epShow?.title ?? "")} cover={epShow?.cover} />}
-          {notes && <Notes ep={ep} text={notes} defaultOpen />}
+          <section className="ep-lower-panel" aria-label={below ? t("字幕") : t("简介")}>
+            <div className="tabs" role="tablist">
+              <button role="tab" aria-selected={below} className={below ? "on" : ""} onClick={() => put({ transcriptBelow: true })}><Captions size={15} />{t("字幕")}</button>
+              <button role="tab" aria-selected={!below} className={!below ? "on" : ""} onClick={() => put({ transcriptBelow: false })}><ScrollText size={15} />{t("简介")}</button>
+            </div>
+            <div className="tab-body" role="tabpanel">
+              <PanelBoundary key={ep.id + String(below)}>
+                {below ? <TranscriptPanel ep={ep} searchShortcut={!panelOpen || shownTab !== "transcript"} /> : <Notes key={ep.id} ep={ep} text={notes} embedded />}
+              </PanelBoundary>
+            </div>
+          </section>
           {isCurrent && docked && <div className="controls-dock"><Controls video={showVideo} /></div>}
         </section>
         </div>
         {panelOpen && <Splitter value={panel} min={PANEL.min} max={PANEL.max} def={PANEL.def} snap={PANEL.snap} edge="left" label={t("字幕栏宽度")} onChange={(w) => put({ panel: w })} onCollapse={() => put({ panelOpen: false })} />}
         {panelOpen && <section className="ep-right">
           <div className="tabs" role="tablist" data-tauri-drag-region>
-            {!below && <button role="tab" title={t(TAB_NAMES.transcript)} aria-label={t(TAB_NAMES.transcript)} aria-selected={shownTab === "transcript"} className={shownTab === "transcript" ? "on" : ""} onClick={() => setTab("transcript")}><Captions size={15} /><span className="tab-label">{t("字幕")}</span></button>}
+            <button role="tab" title={t(TAB_NAMES.notes)} aria-label={t(TAB_NAMES.notes)} aria-selected={shownTab === "notes"} className={shownTab === "notes" ? "on" : ""} onClick={() => setTab("notes")}><ScrollText size={15} /><span className="tab-label">{t("本集简介")}</span></button>
+            <button role="tab" title={t(TAB_NAMES.transcript)} aria-label={t(TAB_NAMES.transcript)} aria-selected={shownTab === "transcript"} className={shownTab === "transcript" ? "on" : ""} onClick={() => setTab("transcript")}><Captions size={15} /><span className="tab-label">{t("字幕")}</span></button>
             {hasDeep && <button role="tab" title={t(TAB_NAMES.deep)} aria-label={t(TAB_NAMES.deep)} aria-selected={shownTab === "deep"} className={shownTab === "deep" ? "on" : ""} onClick={() => setTab("deep")}><BookOpen size={15} /><span className="tab-label">{t("精读")}</span></button>}
             <button role="tab" title={t(TAB_NAMES.summary)} aria-label={t(TAB_NAMES.summary)} aria-selected={shownTab === "summary"} className={shownTab === "summary" ? "on" : ""} onClick={() => setTab("summary")}><ScrollText size={15} /><span className="tab-label">{t("导读")}</span></button>
             <button role="tab" title={t(TAB_NAMES.chat)} aria-label={t(TAB_NAMES.chat)} aria-selected={shownTab === "chat"} className={shownTab === "chat" ? "on" : ""} onClick={() => setTab("chat")}><MessageCircle size={15} /><span className="tab-label">{t("问答")}</span></button>
@@ -737,6 +748,7 @@ function EpisodeBody({ ep, tab, setTab, startAudio }: { ep: Episode; tab: Tab; s
           </div>
           <div className="tab-body">
             <PanelBoundary key={shownTab}>
+              {shownTab === "notes" && <Notes key={ep.id} ep={ep} text={notes} embedded />}
               {shownTab === "transcript" && <TranscriptPanel ep={ep} />}
               {shownTab === "chat" && <ChatPanel ep={ep} />}
               {shownTab === "summary" && <SummaryPanel ep={ep} />}

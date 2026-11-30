@@ -2713,6 +2713,7 @@ details.vclip-sec[open] > summary.vclip-sec-head .vclip-adv-end > .small { visib
 .side-more:hover { color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
 @media (prefers-reduced-motion: reduce) { .side-fold-ic { transition: none; } }
 
+
 /* ===================== Responsive layout: narrow -> 4K / ultrawide =====================
  * Three semantic width tiers replace scattered per-component max-widths:
  * - gallery   (1920px): Home, Discover, Onboarding — fluid multi-column grids fill 1080p–2K edge-to-edge, center on 4K/ultrawide
@@ -3249,3 +3250,14 @@ details.vclip-sec[open] > summary.vclip-sec-head .vclip-adv-end > .small { visib
   }
   .asub-progress { display: none; }
 }
+
+/* The lower reader fills the remaining height and scrolls independently. */
+.ep-left.has-lower-panel { --player-h: max(120px, calc(100dvh - 330px - clamp(180px, 30dvh, 380px))); padding-bottom: 16px; }
+.ep-left > .ep-lower-panel { width: min(100%, max(560px, calc(var(--player-h) * 16 / 9))); align-self: center; flex: 1 0 180px; min-height: 180px; display: flex; flex-direction: column; overflow: hidden; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; container-type: inline-size; }
+.ep-lower-panel > .tabs { flex-shrink: 0; padding-top: 0; }
+.notes.notes-embedded { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 0; border-radius: 0; }
+.notes-embedded > .notes-head { flex-shrink: 0; cursor: default; }
+.notes-embedded > .notes-body { flex: 1; min-height: 0; max-height: none; overflow-y: auto; }
+.notes-embedded > .notes-body p { max-height: none; overflow: visible; overflow-wrap: anywhere; }
+
+.ep-right > .tabs { height: auto; min-height: 56px; flex-wrap: wrap; }
